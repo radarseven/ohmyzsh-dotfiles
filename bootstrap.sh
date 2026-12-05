@@ -136,6 +136,46 @@ for pkg in "${PACKAGES[@]}"; do
     stow -R -v -d "$DOTFILES_DIR" -t "$HOME" "$pkg"
 done
 
+# --- CLAUDE CONFIG (personal only) ---
+# Claude Code settings, hooks, skills and project memory live in a separate
+# private repo. Work machines run a different Claude account and must never
+# get this — not even as a checkout — so it's gated on the personal tag and
+# the clone only happens here.
+if (( ${TAGS[(I)personal]} )); then
+    echo ""
+    echo "🫟 Claude config (personal)..."
+    CLAUDE_DOTFILES="$HOME/.claude-dotfiles"
+    CLAUDE_MEMORY=".claude/projects/-Users-michael-Sites-GiftHero-gifthero/memory"
+    if [[ ! -d "$CLAUDE_DOTFILES/.git" ]]; then
+        git clone git@github.com:radarseven/claude-dotfiles.git "$CLAUDE_DOTFILES"
+    fi
+    # Keep ~/.claude/skills a real dir: Anthropic's account-synced skills live
+    # in ~/.claude/skills/synced and must not get folded into the repo.
+    mkdir -p "$HOME/.claude/skills"
+    # Anything real (not a symlink) at a stow target blocks stow. Move it to
+    # the backup dir; nothing is deleted.
+    for rel in .claude/settings.json .claude/hooks .claude/skills/bugherd "$CLAUDE_MEMORY"; do
+        target="$HOME/$rel"
+        if [[ -e "$target" && ! -L "$target" ]]; then
+            if [[ "$rel" == "$CLAUDE_MEMORY" ]]; then
+                # Carry memory files this machine wrote into the repo first.
+                # -n never overwrites, so MEMORY.md needs a manual merge.
+                cp -Rn "$target"/. "$CLAUDE_DOTFILES/claude/$rel/" 2>/dev/null || true
+                echo "  ⚠ Local memory merged into the repo. Add this machine's lines from"
+                echo "    $BACKUP_DIR/$rel/MEMORY.md to the repo's MEMORY.md, then commit."
+            fi
+            mkdir -p "$BACKUP_DIR/${rel:h}"
+            mv "$target" "$BACKUP_DIR/$rel"
+            echo "  ✓ moved ~/$rel to backup"
+        fi
+    done
+    stow -R -v -d "$CLAUDE_DOTFILES" -t "$HOME" claude
+    echo "  ✓ Claude config stowed from $CLAUDE_DOTFILES"
+else
+    echo ""
+    echo "🫟 Claude config: skipped (not a personal machine)"
+fi
+
 # --- GIT TAG LAYERS ---
 # git can't branch on the profile itself, so generate the include list that
 # ~/.gitconfig pulls in. Regenerated every run; never committed.
