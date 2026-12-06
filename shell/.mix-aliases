@@ -180,6 +180,17 @@ alias cc="claude"
 alias ccc="claude --continue"
 alias ccr="claude --resume"
 
+# Sync Claude Code settings, hooks, skills and project memory between
+# personal Macs: commit local changes, pull, push, then link anything newly
+# tracked. The repo only exists on personal machines.
+claude-sync() {
+    local repo="$HOME/.claude-dotfiles"
+    [[ -d "$repo/.git" ]] || { echo "claude-sync: $repo not found"; return 1; }
+    git -C "$repo" add -A
+    git -C "$repo" diff --cached --quiet || git -C "$repo" commit -qm "sync from $(hostname -s)"
+    git -C "$repo" pull -q --rebase && git -C "$repo" push -q && "$repo/bin/link"
+}
+
 # --- macOS -------------------------------------
 
 alias uuid="uuidgen | pbcopy"
