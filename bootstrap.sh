@@ -136,6 +136,25 @@ for pkg in "${PACKAGES[@]}"; do
     stow -R -v -d "$DOTFILES_DIR" -t "$HOME" "$pkg"
 done
 
+# --- CLAUDE CONFIG (personal only) ---
+# Claude Code settings, hooks, skills and project memory live in a separate
+# private repo. Work machines run a different Claude account and must never
+# get this — not even as a checkout — so it's gated on the personal tag and
+# the clone only happens here. What gets linked is decided by that repo's
+# bin/link, so tracking a new skill or project needs no change here.
+if (( ${TAGS[(I)personal]} )); then
+    echo ""
+    echo "🫟 Claude config (personal)..."
+    CLAUDE_DOTFILES="$HOME/.claude-dotfiles"
+    if [[ ! -d "$CLAUDE_DOTFILES/.git" ]]; then
+        git clone git@github.com:radarseven/claude-dotfiles.git "$CLAUDE_DOTFILES"
+    fi
+    BACKUP_DIR="$BACKUP_DIR" "$CLAUDE_DOTFILES/bin/link"
+else
+    echo ""
+    echo "🫟 Claude config: skipped (not a personal machine)"
+fi
+
 # --- GIT TAG LAYERS ---
 # git can't branch on the profile itself, so generate the include list that
 # ~/.gitconfig pulls in. Regenerated every run; never committed.
